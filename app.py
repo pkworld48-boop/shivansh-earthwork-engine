@@ -385,12 +385,12 @@ if ogl_file:
         if colA.button("View Cross Section"):
             fig, _, _ = generate_cs_figure(ch_str, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, var_branding, ent_dept, ent_work, ent_prefix, var_truescale, var_filter)
             if fig:
-                st.pyplot(fig)
+               st.pyplot(fig, use_container_width=False)
                 
         if colB.button("View L-Section"):
             fig_l = generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_work, var_truescale, var_filter)
             if fig_l:
-                st.pyplot(fig_l)
+                st.pyplot(fig_l, use_container_width=False)
 
         st.subheader("Exports")
         export_col1, export_col2, export_col3 = st.columns(3)
