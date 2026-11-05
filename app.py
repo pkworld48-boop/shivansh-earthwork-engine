@@ -10,6 +10,14 @@ import tempfile
 import zipfile
 import ezdxf
 
+# --- HIDE TOP BAR (OPTIONAL) ---
+hide_top_bar = """
+    <style>
+        header {visibility: hidden;}
+    </style>
+"""
+st.markdown(hide_top_bar, unsafe_allow_html=True)
+
 # --- CORE METHODS ---
 def get_toe_intersection(ogl_line, edge_x, edge_y, slope_h, is_left, max_limit):
     if slope_h == 0:
@@ -109,7 +117,7 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     prop_x, prop_y, prop_pts = [], [], []
     cut_area, fill_area = 0.0, 0.0
     
-    fig, ax = plt.subplots(figsize=(11, 7.8))
+    fig, ax = plt.subplots(figsize=(9.5, 6.5)) # Reduced size for better fit
     fig.subplots_adjust(left=0.250, bottom=0.52, right=0.95, top=0.82) 
     
     if var_branding:
@@ -246,7 +254,7 @@ def generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_wo
     
     if not ch_nums: return None
     
-    fig_l, ax_l = plt.subplots(figsize=(12, 9.5))
+    fig_l, ax_l = plt.subplots(figsize=(10, 8)) # Reduced size for L-Section
     fig_l.subplots_adjust(left=0.250, bottom=0.52, right=0.95, top=0.82)
     
     if var_branding:
@@ -385,7 +393,7 @@ if ogl_file:
         if colA.button("View Cross Section"):
             fig, _, _ = generate_cs_figure(ch_str, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, var_branding, ent_dept, ent_work, ent_prefix, var_truescale, var_filter)
             if fig:
-               st.pyplot(fig, use_container_width=False)
+                st.pyplot(fig, use_container_width=False)
                 
         if colB.button("View L-Section"):
             fig_l = generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_work, var_truescale, var_filter)
