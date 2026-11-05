@@ -126,6 +126,8 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     
     fig.text(0.60, 0.96, ent_dept, fontsize=14, fontweight='bold', ha='center', color='black')
     fig.text(0.60, 0.92, ent_work, fontsize=11, ha='center', color='dimgray')
+
+    ax.plot(plot_ogl_x, plot_ogl_y, marker='o', color='green', label='OGL', linewidth=2)
     
     if df_frl is not None and current_ch in df_frl['Chainage'].values:
         df_f = df_frl[df_frl['Chainage'] == current_ch].sort_values(by='Offset')
@@ -138,7 +140,6 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
             prop_pts = left_toe + frl_points + right_toe
             prop_x, prop_y = [p[0] for p in prop_pts], [p[1] for p in prop_pts]
             
-            # Extend OGL arrays BEFORE plotting so the green line reaches the toe
             if min(prop_x) < plot_ogl_x[0]:
                 plot_ogl_x.insert(0, min(prop_x)); plot_ogl_y.insert(0, plot_ogl_y[0])
             if max(prop_x) > plot_ogl_x[-1]:
@@ -165,9 +166,6 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
                 plot_shapely_poly(ax, cut_shape, 'blue', 'blue', '\\\\\\', 'EW Cut')
             except:
                 pass
-
-    # Plot OGL line AFTER extending the points
-    ax.plot(plot_ogl_x, plot_ogl_y, marker='o', color='green', label='OGL', linewidth=2)
 
     sorted_x = sorted(list(set([round(x, 3) for x in (prop_x + plot_ogl_x)]))) if prop_pts else sorted(list(set([round(x, 3) for x in plot_ogl_x])))
     
