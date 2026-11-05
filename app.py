@@ -111,13 +111,27 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     if df_o.empty: return None, 0.0, 0.0
     
     ogl_points = list(zip(df_o['Offset'], df_o['Elevation']))
-    ogl_line = LineString([(-500, ogl_points[0][1])] + ogl_points + [(500, ogl_points[-1][1])])
     plot_ogl_x, plot_ogl_y = [pt[0] for pt in ogl_points], [pt[1] for pt in ogl_points]
     
+    # ADVANCED OGL EXTRAPOLATION
+    if len(ogl_points) >= 2:
+        x0, y0 = ogl_points[0]
+        x1, y1 = ogl_points[1]
+        m_left = (y1 - y0) / (x1 - x0) if x1 != x0 else 0
+        y_left = y0 + m_left * (-500 - x0)
+        
+        x_2, y_2 = ogl_points[-2]
+        x_1, y_1 = ogl_points[-1]
+        m_right = (y_1 - y_2) / (x_1 - x_2) if x_1 != x_2 else 0
+        y_right = y_1 + m_right * (500 - x_1)
+        ogl_line = LineString([(-500, y_left)] + ogl_points + [(500, y_right)])
+    else:
+        ogl_line = LineString([(-500, ogl_points[0][1])] + ogl_points + [(500, ogl_points[-1][1])])
+
     prop_x, prop_y, prop_pts = [], [], []
     cut_area, fill_area = 0.0, 0.0
     
-    fig, ax = plt.subplots(figsize=(9.5, 6.5)) # Reduced size for better fit
+    fig, ax = plt.subplots(figsize=(9.5, 6.5))
     fig.subplots_adjust(left=0.250, bottom=0.52, right=0.95, top=0.82) 
     
     if var_branding:
@@ -126,8 +140,6 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     
     fig.text(0.60, 0.96, ent_dept, fontsize=14, fontweight='bold', ha='center', color='black')
     fig.text(0.60, 0.92, ent_work, fontsize=11, ha='center', color='dimgray')
-
-    ax.plot(plot_ogl_x, plot_ogl_y, marker='o', color='green', label='OGL', linewidth=2)
     
     if df_frl is not None and current_ch in df_frl['Chainage'].values:
         df_f = df_frl[df_frl['Chainage'] == current_ch].sort_values(by='Offset')
@@ -140,17 +152,28 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
             prop_pts = left_toe + frl_points + right_toe
             prop_x, prop_y = [p[0] for p in prop_pts], [p[1] for p in prop_pts]
             
+            # Extend OGL arrays BEFORE plotting so the green line reaches the toe with matching slope
             if min(prop_x) < plot_ogl_x[0]:
-                plot_ogl_x.insert(0, min(prop_x)); plot_ogl_y.insert(0, plot_ogl_y[0])
+                new_x = min(prop_x)
+                m_left = (plot_ogl_y[1] - plot_ogl_y[0]) / (plot_ogl_x[1] - plot_ogl_x[0]) if len(plot_ogl_x) > 1 else 0
+                new_y = plot_ogl_y[0] + m_left * (new_x - plot_ogl_x[0])
+                plot_ogl_x.insert(0, new_x)
+                plot_ogl_y.insert(0, new_y)
             if max(prop_x) > plot_ogl_x[-1]:
-                plot_ogl_x.append(max(prop_x)); plot_ogl_y.append(plot_ogl_y[-1])
+                new_x = max(prop_x)
+                m_right = (plot_ogl_y[-1] - plot_ogl_y[-2]) / (plot_ogl_x[-1] - plot_ogl_x[-2]) if len(plot_ogl_x) > 1 else 0
+                new_y = plot_ogl_y[-1] + m_right * (new_x - plot_ogl_x[-1])
+                plot_ogl_x.append(new_x)
+                plot_ogl_y.append(new_y)
                 
             ax.plot(prop_x, prop_y, marker='s', color='navy', label='Proposed Profile & Toe', linewidth=2.5)
             
             try:
                 datum_y = min(plot_ogl_y + prop_y) - 10
                 prop_poly = Polygon(prop_pts + [(prop_pts[-1][0], datum_y), (prop_pts[0][0], datum_y)])
-                ogl_poly_pts = [prop_pts[0]] + [(x, y) for x, y in ogl_points if prop_pts[0][0] < x < prop_pts[-1][0]] + [prop_pts[-1]]
+                
+                # Use EXTENDED plot_ogl_x/y for the polygon bounds
+                ogl_poly_pts = [prop_pts[0]] + [(x, y) for x, y in zip(plot_ogl_x, plot_ogl_y) if prop_pts[0][0] < x < prop_pts[-1][0]] + [prop_pts[-1]]
                 ogl_poly = Polygon(ogl_poly_pts + [(prop_pts[-1][0], datum_y), (prop_pts[0][0], datum_y)])
                 
                 cut_shape = ogl_poly.difference(prop_poly)
@@ -166,6 +189,9 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
                 plot_shapely_poly(ax, cut_shape, 'blue', 'blue', '\\\\\\', 'EW Cut')
             except:
                 pass
+
+    # Plot OGL line AFTER extending the points
+    ax.plot(plot_ogl_x, plot_ogl_y, marker='o', color='green', label='OGL', linewidth=2)
 
     sorted_x = sorted(list(set([round(x, 3) for x in (prop_x + plot_ogl_x)]))) if prop_pts else sorted(list(set([round(x, 3) for x in plot_ogl_x])))
     
@@ -191,6 +217,7 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     filtered_ogl = []
     filtered_x = []
     
+    # Make sure get_elev uses the sloped OGL line
     for i, x in enumerate(sorted_x):
         if i in valid_indices:
             filtered_prop.append(get_elev(LineString(prop_pts), x) if prop_pts else "-")
@@ -254,7 +281,7 @@ def generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_wo
     
     if not ch_nums: return None
     
-    fig_l, ax_l = plt.subplots(figsize=(10, 8)) # Reduced size for L-Section
+    fig_l, ax_l = plt.subplots(figsize=(10, 8))
     fig_l.subplots_adjust(left=0.250, bottom=0.52, right=0.95, top=0.82)
     
     if var_branding:
@@ -328,13 +355,10 @@ def generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_wo
     
     return fig_l
 
-
 # --- STREAMLIT UI ---
 st.set_page_config(page_title="Shiv Ansh Infra Earthwork Engine", layout="wide")
-
 st.markdown("<h2 style='text-align: center; color: #1a365d;'>SHIV ANSH INFRA - DIRECT PROFILE ENGINE</h2>", unsafe_allow_html=True)
 
-# Templates
 ogl_csv = "Chainage,Offset,Elevation\n10,-15,98.500\n10,-5,98.700\n10,0,98.800\n10,5,98.700\n10,15,98.500"
 frl_csv = "Chainage,Offset,Elevation\n10,-3.75,99.400\n10,0,99.500\n10,3.75,99.400"
 
@@ -385,25 +409,20 @@ if ogl_file:
         
     if chainages:
         st.header("4. View & Export Controls")
-        
         ch_str = st.selectbox("Select Chainage:", chainages)
         
         colA, colB = st.columns(2)
-        
         if colA.button("View Cross Section"):
             fig, _, _ = generate_cs_figure(ch_str, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, var_branding, ent_dept, ent_work, ent_prefix, var_truescale, var_filter)
-            if fig:
-                st.pyplot(fig, use_container_width=False)
+            if fig: st.pyplot(fig, use_container_width=False)
                 
         if colB.button("View L-Section"):
             fig_l = generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_work, var_truescale, var_filter)
-            if fig_l:
-                st.pyplot(fig_l, use_container_width=False)
+            if fig_l: st.pyplot(fig_l, use_container_width=False)
 
         st.subheader("Exports")
         export_col1, export_col2, export_col3 = st.columns(3)
         
-        # 1. Batch PDF Export
         with export_col1:
             if st.button("Generate Batch PDFs (ZIP)"):
                 with st.spinner("Generating PDFs..."):
@@ -418,7 +437,6 @@ if ogl_file:
                                 plt.close(fig)
                     st.download_button(label="Download ZIP", data=zip_buffer.getvalue(), file_name="Cross_Sections.zip", mime="application/zip")
                     
-        # 2. QTY Excel (CSV)
         with export_col2:
             if df_frl is not None:
                 if st.button("Generate QTY Sheet"):
@@ -426,18 +444,15 @@ if ogl_file:
                         qty_data = []
                         prev_ch, prev_cut, prev_fill = None, 0.0, 0.0
                         cum_cut, cum_fill = 0.0, 0.0
-                        
                         for c in chainages:
                             c_num = float(c)
                             fig, cut_area, fill_area = generate_cs_figure(c, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, var_branding, ent_dept, ent_work, ent_prefix, var_truescale, var_filter)
                             plt.close(fig)
-                            
                             L = c_num - prev_ch if prev_ch is not None else 0.0
                             c_vol = (L / 2.0) * (prev_cut + cut_area) if prev_ch is not None else 0.0
                             f_vol = (L / 2.0) * (prev_fill + fill_area) if prev_ch is not None else 0.0
                             cum_cut += c_vol
                             cum_fill += f_vol
-                            
                             qty_data.append({
                                 "Chainage": c, "Length (L)": round(L,3),
                                 "EW Cut Area (Sqm)": round(cut_area,3), "EW Fill Area (Sqm)": round(fill_area,3), 
@@ -445,14 +460,12 @@ if ogl_file:
                                 "Cum EW Cut": round(cum_cut,3), "Cum EW Fill": round(cum_fill,3)
                             })
                             prev_ch, prev_cut, prev_fill = c_num, cut_area, fill_area
-                            
                         df_qty = pd.DataFrame(qty_data)
                         csv_qty = df_qty.to_csv(index=False).encode('utf-8')
                         st.download_button("Download QTY Sheet (CSV)", data=csv_qty, file_name="Earthwork_Qty_Sheet.csv", mime="text/csv")
             else:
                 st.info("Upload Proposed CSV to generate QTY sheet.")
 
-        # 3. Export AutoCAD DXF
         with export_col3:
             if st.button("Generate DXF for Current Chainage"):
                 df_o = df_ogl[df_ogl['Chainage'] == ch_str].sort_values(by='Offset')
@@ -460,8 +473,23 @@ if ogl_file:
                     st.error("No OGL data for this chainage.")
                 else:
                     ogl_points = list(zip(df_o['Offset'], df_o['Elevation']))
-                    ogl_line = LineString([(-500, ogl_points[0][1])] + ogl_points + [(500, ogl_points[-1][1])])
+                    
+                    if len(ogl_points) >= 2:
+                        x0, y0 = ogl_points[0]
+                        x1, y1 = ogl_points[1]
+                        m_left = (y1 - y0) / (x1 - x0) if x1 != x0 else 0
+                        y_left = y0 + m_left * (-500 - x0)
+                        x_2, y_2 = ogl_points[-2]
+                        x_1, y_1 = ogl_points[-1]
+                        m_right = (y_1 - y_2) / (x_1 - x_2) if x_1 != x_2 else 0
+                        y_right = y_1 + m_right * (500 - x_1)
+                        ogl_line = LineString([(-500, y_left)] + ogl_points + [(500, y_right)])
+                    else:
+                        ogl_line = LineString([(-500, ogl_points[0][1])] + ogl_points + [(500, ogl_points[-1][1])])
+
+                    plot_ogl_x, plot_ogl_y = [pt[0] for pt in ogl_points], [pt[1] for pt in ogl_points]
                     prop_pts = []
+                    
                     if df_frl is not None and ch_str in df_frl['Chainage'].values:
                         df_f = df_frl[df_frl['Chainage'] == ch_str].sort_values(by='Offset')
                         if not df_f.empty:
@@ -469,19 +497,33 @@ if ogl_file:
                             left_toe = get_toe_intersection(ogl_line, frl_points[0][0], frl_points[0][1], l_slp, True, l_max)
                             right_toe = get_toe_intersection(ogl_line, frl_points[-1][0], frl_points[-1][1], r_slp, False, r_max)
                             prop_pts = left_toe + frl_points + right_toe
+                            
+                            prop_x = [p[0] for p in prop_pts]
+                            if min(prop_x) < plot_ogl_x[0]:
+                                new_x = min(prop_x)
+                                m_left = (plot_ogl_y[1] - plot_ogl_y[0]) / (plot_ogl_x[1] - plot_ogl_x[0]) if len(plot_ogl_x) > 1 else 0
+                                new_y = plot_ogl_y[0] + m_left * (new_x - plot_ogl_x[0])
+                                plot_ogl_x.insert(0, new_x)
+                                plot_ogl_y.insert(0, new_y)
+                            if max(prop_x) > plot_ogl_x[-1]:
+                                new_x = max(prop_x)
+                                m_right = (plot_ogl_y[-1] - plot_ogl_y[-2]) / (plot_ogl_x[-1] - plot_ogl_x[-2]) if len(plot_ogl_x) > 1 else 0
+                                new_y = plot_ogl_y[-1] + m_right * (new_x - plot_ogl_x[-1])
+                                plot_ogl_x.append(new_x)
+                                plot_ogl_y.append(new_y)
 
                     doc = ezdxf.new('R2010', setup=True)
                     msp = doc.modelspace()
-                    
                     doc.layers.add("OGL_LAYER", color=3) 
                     doc.layers.add("PROPOSED_LAYER", color=5) 
                     doc.layers.add("TEXT_LAYER", color=7) 
                     doc.layers.add("CENTERLINE", color=1, linetype="DASHED") 
                     
-                    msp.add_lwpolyline(ogl_points, dxfattribs={'layer': 'OGL_LAYER'})
+                    ogl_points_ext = list(zip(plot_ogl_x, plot_ogl_y))
+                    msp.add_lwpolyline(ogl_points_ext, dxfattribs={'layer': 'OGL_LAYER'})
                     if prop_pts: msp.add_lwpolyline(prop_pts, dxfattribs={'layer': 'PROPOSED_LAYER'})
                         
-                    all_y = [p[1] for p in ogl_points] + ([p[1] for p in prop_pts] if prop_pts else [])
+                    all_y = [p[1] for p in ogl_points_ext] + ([p[1] for p in prop_pts] if prop_pts else [])
                     y_min, y_max = min(all_y) - 2, max(all_y) + 5
                     msp.add_line((0, y_min), (0, y_max), dxfattribs={'layer': 'CENTERLINE'})
                     
@@ -489,12 +531,10 @@ if ogl_file:
                     msp.add_text(title_text, dxfattribs={'insert': (0, y_max), 'layer': 'TEXT_LAYER', 'height': 1.0})
                     if var_branding: msp.add_text(ent_dept, dxfattribs={'insert': (0, y_max - 1.5), 'layer': 'TEXT_LAYER', 'height': 0.5})
                     
-                    # Save to temp file and read bytes
                     with tempfile.NamedTemporaryFile(delete=False, suffix=".dxf") as tmp:
                         doc.saveas(tmp.name)
                         tmp_name = tmp.name
                     with open(tmp_name, "rb") as f:
                         dxf_bytes = f.read()
                     os.unlink(tmp_name)
-                    
                     st.download_button(label="Download AutoCAD DXF", data=dxf_bytes, file_name=f"CS_CH_{ch_str}.dxf", mime="application/dxf")
