@@ -113,7 +113,7 @@ def generate_cs_figure(current_ch, df_ogl, df_frl, l_slp, r_slp, l_max, r_max, v
     ogl_points = list(zip(df_o['Offset'], df_o['Elevation']))
     plot_ogl_x, plot_ogl_y = [pt[0] for pt in ogl_points], [pt[1] for pt in ogl_points]
     
-    # FLAT OGL EXTRAPOLATION
+    # FLAT OGL EXTRAPOLATION FOR DXF LINESTRING
     if len(ogl_points) >= 1:
         y_left = ogl_points[0][1]
         y_right = ogl_points[-1][1]
@@ -350,16 +350,9 @@ def generate_ls_figure(chainages, df_ogl, df_frl, var_branding, ent_dept, ent_wo
 st.set_page_config(page_title="Shiv Ansh Infra Earthwork Engine", layout="wide")
 st.markdown("<h2 style='text-align: center; color: #1a365d;'>SHIV ANSH INFRA - DIRECT PROFILE ENGINE</h2>", unsafe_allow_html=True)
 
-ogl_csv = "Chainage,Offset,Elevation
-10,-15,98.500
-10,-5,98.700
-10,0,98.800
-10,5,98.700
-10,15,98.500"
-frl_csv = "Chainage,Offset,Elevation
-10,-3.75,99.400
-10,0,99.500
-10,3.75,99.400"
+# FIXED MULTI-LINE STRING ISSUE HERE
+ogl_csv = "Chainage,Offset,Elevation\n10,-15,98.500\n10,-5,98.700\n10,0,98.800\n10,5,98.700\n10,15,98.500"
+frl_csv = "Chainage,Offset,Elevation\n10,-3.75,99.400\n10,0,99.500\n10,3.75,99.400"
 
 st.header("1. File Management")
 col1, col2 = st.columns(2)
